@@ -1196,23 +1196,24 @@ func (s *Serf) handlePrune(member *memberState) {
 	memberName := member.Name
 	memberAddr := member.Addr
 	memberStatus := member.Status
+	memberLTime := member.statusLTime
 
 	go func() {
 		if memberStatus == StatusLeaving {
 			time.Sleep(s.config.BroadcastTimeout + s.config.LeavePropagateDelay)
 		}
 
-		s.logger.Printf("[INFO] serf: EventMemberReap (forced): %s %s", memberName, memberAddr)
-
 		// Acquire lock to safely modify member state
 		s.memberLock.Lock()
 		defer s.memberLock.Unlock()
 
-		// Verify the member still exists and should be erased
+		// Verify the member still exists and has not rejoined since prune was scheduled
 		m, ok := s.members[memberName]
-		if !ok {
+		if !ok || m.Status == StatusAlive || m.statusLTime > memberLTime {
 			return
 		}
+
+		s.logger.Printf("[INFO] serf: EventMemberReap (forced): %s %s", memberName, memberAddr)
 
 		// If we are leaving or left we may be in that list of members
 		if m.Status == StatusLeaving || m.Status == StatusLeft {
