@@ -348,7 +348,11 @@ func (s *Snapshotter) processMemberEvent(e MemberEvent) {
 // clock value. This is done after member events but should also be done
 // periodically due to race conditions with join and leave intents
 func (s *Snapshotter) updateClock() {
-	lastSeen := s.clock.Time() - 1
+	now := s.clock.Time()
+	if now == 0 {
+		return
+	}
+	lastSeen := now - 1
 	if lastSeen > s.lastClock {
 		s.lastClock = lastSeen
 		s.tryAppend(fmt.Sprintf("clock: %d\n", s.lastClock))
